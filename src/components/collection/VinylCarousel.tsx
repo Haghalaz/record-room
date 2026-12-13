@@ -1,5 +1,5 @@
 import { animated, useSpring } from "@react-spring/web";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "#/player/useReducedMotion";
 import type { CollectionItem } from "#/services/discogs";
 import { artistOf } from "#/store/collectionView";
@@ -23,13 +23,17 @@ const OPEN = { tension: 150, friction: 22 };
 
 interface Props {
 	items: CollectionItem[];
+	infinite?: boolean;
 }
 
-export function VinylCarousel({ items }: Props) {
+export function VinylCarousel({ items, infinite = true }: Props) {
 	const reduced = useReducedMotion();
 	const stage = useRef<HTMLDivElement>(null);
 	const [box, setBox] = useState({ w: 900, h: 640 });
 	const len = items.length;
+	/** Sem infinito, a posição fica entre o primeiro e o último disco. */
+	const limit = (u: number) =>
+		infinite ? u : Math.max(0, Math.min(len - 1, u));
 	const row = useMemo(() => rowGeometry(box.w, box.h), [box.w, box.h]);
 
 	// Posição contínua e "não normalizada": passa do fim e volta ao começo.
@@ -40,11 +44,34 @@ export function VinylCarousel({ items }: Props) {
 		null,
 	);
 
+	/*
+	 * Nitidez das capas: cada disco nasce na ponta da fileira (pequeno e
+	 * inclinado) já em movimento. O Chrome escolhe a resolução da camada ali
+	 * e, como a escala muda a cada quadro, para de recalcular — a capa chega
+	 * ao centro borrada. Em movimento, a fileira ganha will-change: transform
+	 * (o Chrome não redesenha a cada quadro); parada, perde — e o Chrome
+	 * redesenha cada capa na resolução certa para onde ela está.
+	 */
+	const shelf = useRef<HTMLDivElement>(null);
+	const settle = useRef(0);
+	const moving = () => {
+		const el = shelf.current;
+		if (el && el.dataset.moving !== "true") el.dataset.moving = "true";
+		clearTimeout(settle.current);
+		settle.current = window.setTimeout(() => {
+			if (shelf.current) shelf.current.dataset.moving = "false";
+		}, 160);
+	};
+
 	const [{ pos }, api] = useSpring(() => ({
 		pos: 0,
 		config: SPIN,
-		onChange: (r) => setC(Math.round(r.value.pos)),
+		onChange: (r) => {
+			moving();
+			setC(Math.round(r.value.pos));
+		},
 	}));
+	useEffect(() => () => clearTimeout(settle.current), []);
 
 	const { f } = useSpring({
 		f: opened === null ? 0 : 1,
@@ -65,7 +92,8 @@ export function VinylCarousel({ items }: Props) {
 		return () => ro.disconnect();
 	}, []);
 
-	const spin = (to: number, velocity?: number) => {
+	const spin = (raw: number, velocity?: number) => {
+		const to = limit(raw);
 		target.current = to;
 		api.start({
 			pos: to,
@@ -90,8 +118,8 @@ export function VinylCarousel({ items }: Props) {
 	};
 
 	// Handlers nativos (roda não-passiva) leem sempre o estado mais recente.
-	const live = useRef({ spin, reduced });
-	live.current = { spin, reduced };
+	const live = useRef({ spin, reduced, limit });
+	live.current = { spin, reduced, limit };
 
 	useEffect(() => {
 		const el = stage.current;
@@ -102,7 +130,9 @@ export function VinylCarousel({ items }: Props) {
 			const raw = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
 			const px = raw * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
 			if (Math.abs(px) < 1) return;
-			target.current += Math.max(-3, Math.min(3, px / 100));
+			target.current = live.current.limit(
+				target.current + Math.max(-3, Math.min(3, px / 100)),
+			);
 			api.start({
 				pos: target.current,
 				config: SPIN,
@@ -144,6 +174,9 @@ export function VinylCarousel({ items }: Props) {
 			target.current = pos.get();
 		}
 		target.current -= (e.clientX - d.x) / row.SP;
+		// sem infinito: passa um pouco das pontas (elástico) e volta ao soltar
+		if (!infinite)
+			target.current = Math.max(-0.4, Math.min(len - 0.6, target.current));
 		d.x = e.clientX;
 		api.start({ pos: target.current, immediate: true });
 		const now = performance.now();
@@ -188,7 +221,7 @@ export function VinylCarousel({ items }: Props) {
 		if (Math.abs(dy - row.labelY) < 32 && Math.abs(dx) < 200) open(c);
 	};
 
-	const index = mod(c, len);
+	const index = infinite ? mod(c, len) : limit(c);
 
 	const onKeyDown = (e: React.KeyboardEvent) => {
 		const base = Math.round(target.current);
@@ -205,7 +238,8 @@ export function VinylCarousel({ items }: Props) {
 			spin(base + steps[e.key]);
 		} else if (e.key === "Home" || e.key === "End") {
 			e.preventDefault();
-			jump(c + ((e.key === "Home" ? 0 : len - 1) - index));
+			const end = e.key === "Home" ? 0 : len - 1;
+			jump(infinite ? c + (end - index) : end);
 		} else if (e.key === "Enter" || e.key === " ") {
 			e.preventDefault();
 			open(c);
@@ -213,6 +247,30 @@ export function VinylCarousel({ items }: Props) {
 	};
 
 	const current = items[index];
+
+	/*
+	 * Mudou a ordem (ou ligou/desligou o infinito): o disco selecionado
+	 * continua selecionado, no lugar novo dele — sem animar a fileira inteira.
+	 */
+	const selectedId = useRef<number | undefined>(undefined);
+	const lastOrder = useRef({ items, infinite });
+	useLayoutEffect(() => {
+		const prev = lastOrder.current;
+		lastOrder.current = { items, infinite };
+		if (prev.items === items && prev.infinite === infinite) return;
+		const found = items.findIndex((i) => i.instance_id === selectedId.current);
+		const at = found >= 0 ? found : 0;
+		const now = Math.round(pos.get());
+		const u = infinite ? now - mod(now, len) + at : at;
+		target.current = u;
+		api.set({ pos: u });
+		setC(u);
+	}, [items, infinite, len, api, pos]);
+	// guardado só depois do efeito acima: no render da troca, `current` já
+	// aponta para a lista nova (o disco errado)
+	useEffect(() => {
+		selectedId.current = current?.instance_id;
+	});
 
 	// Pré-carrega a capa grande do selecionado (quando a fileira para nele).
 	useEffect(() => {
@@ -229,6 +287,7 @@ export function VinylCarousel({ items }: Props) {
 	const albums = [];
 	for (let k = -row.side; k <= row.side; k++) {
 		const u = c + k;
+		if (!infinite && (u < 0 || u >= len)) continue; // nada antes do 1º nem depois do último
 		albums.push(
 			<RowAlbum
 				key={u}
@@ -293,7 +352,9 @@ export function VinylCarousel({ items }: Props) {
 							}}
 						/>
 						<div
-							className="absolute inset-0"
+							ref={shelf}
+							data-moving="false"
+							className="row-shelf absolute inset-0"
 							style={{ transformStyle: "preserve-3d" }}
 						>
 							{albums}

@@ -167,6 +167,13 @@ body {
   will-change: transform;
 }
 
+/* Fileira girando: as capas viram camadas fixas (não redesenham a cada
+   quadro). Ao parar, o will-change sai e o Chrome redesenha cada capa na
+   resolução certa — senão as que entraram pela ponta ficam borradas. */
+.row-shelf[data-moving="true"] [data-sleeve] > div {
+  will-change: transform;
+}
+
 .vinyl-spin[data-spinning="true"] {
   animation-play-state: running;
 }

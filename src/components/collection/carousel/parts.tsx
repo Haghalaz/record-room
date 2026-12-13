@@ -57,6 +57,9 @@ const Shade = () => (
 	/>
 );
 
+/** Capas grandes que já carregaram: recriar a capa não pisca a miniatura. */
+const loaded = new Set<string>();
+
 /**
  * A arte: miniatura por baixo (já carregada) e a capa grande por cima quando
  * chega. `style` posiciona as duas juntas (a lombada usa só uma faixa delas).
@@ -73,9 +76,13 @@ export function CoverArt({
 }) {
 	const chosen = useArtwork(b.id).front;
 	const front = chosen ?? b.cover_image;
-	const [big, setBig] = useState<"loading" | "ok" | "dead">("loading");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: recomeça ao trocar a capa
-	useEffect(() => setBig("loading"), [front]);
+	const [big, setBig] = useState<"loading" | "ok" | "dead">(() =>
+		front && loaded.has(front) ? "ok" : "loading",
+	);
+	useEffect(
+		() => setBig(front && loaded.has(front) ? "ok" : "loading"),
+		[front],
+	);
 	const pos: CSSProperties = style ?? {
 		inset: 0,
 		width: "100%",
@@ -101,7 +108,10 @@ export function CoverArt({
 					draggable={false}
 					decoding="async"
 					referrerPolicy="no-referrer"
-					onLoad={() => setBig("ok")}
+					onLoad={() => {
+						loaded.add(front);
+						setBig("ok");
+					}}
 					onError={() => setBig("dead")}
 					className="absolute max-w-none object-cover transition-opacity duration-300"
 					style={{ ...pos, opacity: big === "ok" ? 1 : 0 }}

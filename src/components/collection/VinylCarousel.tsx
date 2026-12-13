@@ -1,4 +1,4 @@
-import { animated, useSpring } from "@react-spring/web";
+import { animated, easings, to, useSpring } from "@react-spring/web";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "#/player/useReducedMotion";
 import type { CollectionItem } from "#/services/discogs";
@@ -26,8 +26,32 @@ interface Props {
 	infinite?: boolean;
 }
 
-export function VinylCarousel({ items, infinite = true }: Props) {
+export function VinylCarousel({ items: source, infinite = true }: Props) {
 	const reduced = useReducedMotion();
+	/*
+	 * Troca de ordem animada: a fileira desce e some com a ordem antiga, a
+	 * ordem muda enquanto ela está invisível (o selecionado continua o mesmo)
+	 * e ela volta subindo. Coleção recarregada (outro tamanho) troca direto.
+	 */
+	const [items, setItems] = useState(source);
+	const [{ s: swapping }, swap] = useSpring(() => ({ s: 0 }));
+	// biome-ignore lint/correctness/useExhaustiveDependencies: só reage a uma lista nova vinda de fora
+	useEffect(() => {
+		if (source === items) return;
+		if (reduced || source.length !== items.length) {
+			setItems(source);
+			return;
+		}
+		swap.start({
+			s: 1,
+			config: { duration: 170, easing: easings.easeInCubic },
+			onRest: (res) => {
+				if (!res.finished) return; // outra troca chegou no meio
+				setItems(source);
+				swap.start({ s: 0, config: { tension: 190, friction: 24 } });
+			},
+		});
+	}, [source]);
 	const stage = useRef<HTMLDivElement>(null);
 	const [box, setBox] = useState({ w: 900, h: 640 });
 	const len = items.length;
@@ -45,22 +69,32 @@ export function VinylCarousel({ items, infinite = true }: Props) {
 	);
 
 	/*
-	 * Nitidez das capas: cada disco nasce na ponta da fileira (pequeno e
-	 * inclinado) já em movimento. O Chrome escolhe a resolução da camada ali
-	 * e, como a escala muda a cada quadro, para de recalcular — a capa chega
-	 * ao centro borrada. Em movimento, a fileira ganha will-change: transform
-	 * (o Chrome não redesenha a cada quadro); parada, perde — e o Chrome
-	 * redesenha cada capa na resolução certa para onde ela está.
+	 * Nitidez das capas: cada disco que entra na fileira nasce na ponta
+	 * (pequeno, bem inclinado) e já em movimento. O Chrome escolhe ali a
+	 * resolução da camada e, com a escala mudando a cada quadro, não
+	 * recalcula — a capa chega ao centro borrada (no celular, bem visível).
+	 * As capas que nascem paradas, como as do primeiro render, saem nítidas.
+	 * Então: anota quem nasceu em movimento e, quando a fileira para, recria
+	 * só esses no mesmo lugar (camada nova, desenhada já parada).
 	 */
-	const shelf = useRef<HTMLDivElement>(null);
+	const movingNow = useRef(false);
 	const settle = useRef(0);
+	const bornMoving = useRef(new Set<number>());
+	const [generation, setGeneration] = useState<Record<number, number>>({});
 	const moving = () => {
-		const el = shelf.current;
-		if (el && el.dataset.moving !== "true") el.dataset.moving = "true";
+		movingNow.current = true;
 		clearTimeout(settle.current);
 		settle.current = window.setTimeout(() => {
-			if (shelf.current) shelf.current.dataset.moving = "false";
-		}, 160);
+			movingNow.current = false;
+			const born = bornMoving.current;
+			if (!born.size) return;
+			bornMoving.current = new Set();
+			setGeneration((g) => {
+				const next: Record<number, number> = {};
+				for (const u of born) next[u] = (g[u] ?? 0) + 1;
+				return next;
+			});
+		}, 220);
 	};
 
 	const [{ pos }, api] = useSpring(() => ({
@@ -284,13 +318,24 @@ export function VinylCarousel({ items, infinite = true }: Props) {
 		return () => window.clearTimeout(t);
 	}, [current]);
 
+	// quem entrou na fileira agora, com ela em movimento, será recriado ao parar
+	const rendered = useRef(new Set<number>());
+	useLayoutEffect(() => {
+		const now = new Set<number>();
+		for (let k = -row.side; k <= row.side; k++) now.add(c + k);
+		if (movingNow.current)
+			for (const u of now)
+				if (!rendered.current.has(u)) bornMoving.current.add(u);
+		rendered.current = now;
+	});
+
 	const albums = [];
 	for (let k = -row.side; k <= row.side; k++) {
 		const u = c + k;
 		if (!infinite && (u < 0 || u >= len)) continue; // nada antes do 1º nem depois do último
 		albums.push(
 			<RowAlbum
-				key={u}
+				key={`${u}:${generation[u] ?? 0}`}
 				item={items[mod(u, len)]}
 				u={u}
 				g={row}
@@ -331,9 +376,15 @@ export function VinylCarousel({ items, infinite = true }: Props) {
 					aria-hidden
 					className="absolute inset-0"
 					style={{
-						isolation: f.to((v) => (v > 0 ? "isolate" : "auto")),
-						opacity: f.to((v) => 1 - 0.72 * v),
-						transform: f.to((v) => (v > 0 ? `scale(${1 + 0.04 * v})` : "none")),
+						isolation: to([f, swapping], (v, w) =>
+							v > 0 || w > 0 ? "isolate" : "auto",
+						),
+						opacity: to([f, swapping], (v, w) => (1 - 0.72 * v) * (1 - w)),
+						transform: to([f, swapping], (v, w) =>
+							v > 0 || w > 0
+								? `translate3d(0, ${w * 26}px, 0) scale(${1 + 0.04 * v - 0.03 * w})`
+								: "none",
+						),
 					}}
 				>
 					<div
@@ -352,9 +403,7 @@ export function VinylCarousel({ items, infinite = true }: Props) {
 							}}
 						/>
 						<div
-							ref={shelf}
-							data-moving="false"
-							className="row-shelf absolute inset-0"
+							className="absolute inset-0"
 							style={{ transformStyle: "preserve-3d" }}
 						>
 							{albums}

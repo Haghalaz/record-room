@@ -275,7 +275,10 @@ export function CustomizeSheet({
 				</p>
 			</header>
 
-			<div className="thin-scroll min-h-0 flex-1 overflow-y-auto border-t border-line px-5 py-5">
+			<div
+				className="thin-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-line px-5 py-5"
+				style={{ touchAction: "pan-y" }}
+			>
 				<div key={slot} className="fade-up">
 					{slot === "vinyl" ? (
 						<VinylPanel b={b} />

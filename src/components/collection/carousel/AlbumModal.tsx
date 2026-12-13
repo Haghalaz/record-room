@@ -177,6 +177,28 @@ export function AlbumModal({
 		dialog.current?.focus({ preventScroll: true });
 	}, []);
 
+	// Modal aberto: a página atrás não rola (senão a roda do mouse e o pan do
+	// touch disputam com o giro da capa). A barra de rolagem some, então o
+	// espaço dela vira padding — nada pula de lugar.
+	useLayoutEffect(() => {
+		const html = document.documentElement;
+		const body = document.body;
+		const gap = window.innerWidth - html.clientWidth;
+		const before = {
+			overflow: html.style.overflow,
+			overscroll: html.style.overscrollBehavior,
+			padding: body.style.paddingRight,
+		};
+		html.style.overflow = "hidden";
+		html.style.overscrollBehavior = "none";
+		if (gap > 0) body.style.paddingRight = `${gap}px`;
+		return () => {
+			html.style.overflow = before.overflow;
+			html.style.overscrollBehavior = before.overscroll;
+			body.style.paddingRight = before.padding;
+		};
+	}, []);
+
 	const close = () => {
 		if (closing.current) return;
 		closing.current = true;
@@ -339,7 +361,8 @@ export function AlbumModal({
 			aria-modal="true"
 			aria-label={`${b.title} — ${artist}`}
 			tabIndex={-1}
-			className="fixed inset-0 z-50 select-none outline-none"
+			className="fixed inset-0 z-50 select-none overscroll-none outline-none"
+			style={{ touchAction: "none" }}
 			onPointerDown={onPointerDown}
 			onPointerMove={onPointerMove}
 			onPointerUp={onPointerUp}
@@ -387,6 +410,8 @@ export function AlbumModal({
 						slot ? "blur-[3px] brightness-[.55]" : ""
 					}`}
 					style={{
+						touchAction: "pan-y",
+						overscrollBehavior: "contain",
 						opacity: panelIn,
 						transform: panelIn.to(
 							(v) => `translate3d(${(1 - v) * 28}px, 0, 0)`,

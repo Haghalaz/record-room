@@ -28,7 +28,13 @@ export interface DiscogsRelease {
 	identifiers?: { type: string; value: string; description?: string }[];
 	artists: { name: string }[];
 	labels?: { name: string; catno: string }[];
-	formats?: { name: string; qty: string; descriptions?: string[] }[];
+	formats?: {
+		name: string;
+		qty: string;
+		descriptions?: string[];
+		/** Texto livre do formato — muitas vezes a cor: "Red Translucent", "Clear"… */
+		text?: string;
+	}[];
 	genres: string[];
 	styles?: string[];
 	tracklist?: {
@@ -66,7 +72,13 @@ export interface CollectionItem {
 		year: number;
 		artists: { name: string }[];
 		labels?: { name: string; catno: string }[];
-		formats?: { name: string; qty: string; descriptions?: string[] }[];
+		formats?: {
+			name: string;
+			qty: string;
+			descriptions?: string[];
+			/** Texto livre do formato — muitas vezes a cor: "Red Translucent", "Clear"… */
+			text?: string;
+		}[];
 		genres?: string[];
 		styles?: string[];
 		thumb: string;

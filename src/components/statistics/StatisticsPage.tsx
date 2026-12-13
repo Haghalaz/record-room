@@ -8,10 +8,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { CollectionItem } from "#/services/discogs";
+import { useAllArtwork } from "#/store/artwork";
 import { loadCollection, useCollection } from "#/store/collection";
 import { artistOf } from "#/store/collectionView";
 import { AlbumArtwork } from "../shared/AlbumArtwork";
 import { EmptyState, ErrorState, LoadingState } from "../shared/States";
+import { ColoredVinyls } from "./ColoredVinyls";
 import {
 	CAT,
 	CoverStack,
@@ -60,9 +62,12 @@ export function StatisticsPage() {
 	const picked = (kind: Filter["kind"]) =>
 		filters.find((f) => f.kind === kind)?.value;
 
+	// a cor do vinil pode vir da personalização: mudou lá, recalcula aqui
+	const artwork = useAllArtwork();
+	// biome-ignore lint/correctness/useExhaustiveDependencies: artwork muda o filtro de cor
 	const slice = useMemo(
 		() => (filters.length ? items.filter((i) => matches(i, filters)) : items),
-		[items, filters],
+		[items, filters, artwork],
 	);
 	const filtered = filters.length > 0;
 
@@ -429,6 +434,19 @@ export function StatisticsPage() {
 							);
 						})}
 					</div>
+				</Card>
+
+				{/* ── discos coloridos ── */}
+				<Card
+					className="lg:col-span-12"
+					title="Discos coloridos"
+					subtitle="Pela descrição do Discogs ou pela cor que você deu no app"
+				>
+					<ColoredVinyls
+						items={slice}
+						picked={picked("color")}
+						onPick={(value) => toggle({ kind: "color", value })}
+					/>
 				</Card>
 
 				{/* ── destaques ── */}

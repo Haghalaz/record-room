@@ -1,5 +1,6 @@
 import type { CollectionItem } from "#/services/discogs";
 import { decadeOf } from "#/store/collectionView";
+import { vinylColorOf } from "./vinylColor";
 
 /*
  * Contas da página de estatísticas. Tudo sai dos dados da coleção do
@@ -15,7 +16,8 @@ export type FilterKind =
 	| "year"
 	| "artist"
 	| "label"
-	| "format";
+	| "format"
+	| "color";
 
 export interface Filter {
 	kind: FilterKind;
@@ -30,6 +32,7 @@ export const FILTER_NAMES: Record<FilterKind, string> = {
 	artist: "Artista",
 	label: "Selo",
 	format: "Formato",
+	color: "Cor do vinil",
 };
 
 const cleanArtist = (name: string) => name.replace(/\s\(\d+\)$/, "");
@@ -54,6 +57,10 @@ export function valuesOf(i: CollectionItem, kind: FilterKind): string[] {
 				.filter((n) => n && n !== "Various");
 		case "label":
 			return [...new Set((b.labels ?? []).map((l) => l.name))].slice(0, 1);
+		case "color": {
+			const v = vinylColorOf(i);
+			return v ? [v.family] : [];
+		}
 		case "format":
 			return [
 				...new Set(

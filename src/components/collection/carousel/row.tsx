@@ -52,7 +52,7 @@ export function rowGeometry(W: number, H: number): RowGeo {
 		y,
 		floorY: y + A / 2,
 		labelY: (y + A / 2) * grow + LABEL / 2 + 6,
-		side: Math.ceil(W / 2 / SP) + 3,
+		side: Math.ceil(W / 2 / SP) + 2,
 		font: Math.max(4.5, A * 0.016), // texto bem pequeno
 		P,
 	};

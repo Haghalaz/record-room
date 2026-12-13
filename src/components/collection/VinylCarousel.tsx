@@ -272,9 +272,9 @@ export function VinylCarousel({ items }: Props) {
 					aria-hidden
 					className="absolute inset-0"
 					style={{
-						isolation: "isolate",
+						isolation: f.to((v) => (v > 0 ? "isolate" : "auto")),
 						opacity: f.to((v) => 1 - 0.72 * v),
-						transform: f.to((v) => `scale(${1 + 0.04 * v})`),
+						transform: f.to((v) => (v > 0 ? `scale(${1 + 0.04 * v})` : "none")),
 					}}
 				>
 					<div

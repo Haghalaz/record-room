@@ -1,0 +1,303 @@
+import type { CSSProperties } from "react";
+import { hash } from "#/lib/color";
+import { R_DISC, R_INNER_GROOVE, R_LABEL } from "#/player/geometry";
+import type { VinylStyle } from "#/store/artwork";
+
+interface Props {
+	labelUrl?: string;
+	/** Aproxima a foto do selo (foto do disco inteiro → ~3). */
+	labelZoom?: number;
+	/** Cor do vinil (sem: preto). */
+	vinyl?: VinylStyle;
+	/** Semente dos respingos (mesmo disco, mesmos respingos). */
+	seed?: number;
+	spinning: boolean;
+	rpm: 33 | 45;
+	/** Miniatura (amostras do editor): sem sulcos finos, que viram ruído. */
+	mini?: boolean;
+}
+
+/*
+ * Todas as camadas usam `circle closest-side`: 100% é a borda do disco.
+ * Selo ≈ 33% do raio, sulcos de ~41% (fim do lado) até ~96% (entrada).
+ */
+const LABEL_PCT = (R_LABEL / R_DISC) * 100;
+const GROOVES_IN = (R_INNER_GROOVE / R_DISC) * 100 - 1;
+const GROOVES_OUT = 96;
+const C = "circle closest-side at 50% 50%";
+
+const BLACK = `radial-gradient(${C}, #060606 0 ${LABEL_PCT}%, #0e0e0e ${LABEL_PCT + 1}% 60%, #0a0a0a 61% 96%, #1d1d1d 97.6%, #050505 99.4%)`;
+
+/** Borda do disco: o aro que pega luz e o fio escuro da beirada. */
+const rim = (c: string) =>
+	`radial-gradient(${C}, transparent 0 96.6%, color-mix(in srgb, ${c} 62%, white) 97.8%, color-mix(in srgb, ${c} 55%, black) 99.4%)`;
+
+/** Só a faixa dos sulcos: o miolo liso (run-out) e a borda ficam de fora. */
+const GROOVE_MASK = `radial-gradient(${C}, transparent 0 ${GROOVES_IN - 0.6}%, #000 ${GROOVES_IN}% ${GROOVES_OUT}%, transparent ${GROOVES_OUT + 0.6}%)`;
+
+const svg = (body: string, size: number) =>
+	`url("data:image/svg+xml,${encodeURIComponent(
+		`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>${body}</svg>`,
+	)}")`;
+
+/** Cinza médio com ruído: em soft-light vira textura sem mudar o tom. */
+const gray =
+	"<feColorMatrix values='.33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 0 1'/>";
+/** Grão fino do PVC prensado (repete em ladrilho). */
+const GRAIN = svg(
+	`<filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/>${gray}</filter><rect width='100%' height='100%' filter='url(#g)'/>`,
+	160,
+);
+/** Nuvens grandes: o pigmento nunca se espalha 100% por igual. */
+const CLOUDS = svg(
+	`<filter id='c'><feTurbulence type='fractalNoise' baseFrequency='.011' numOctaves='3' seed='7'/>${gray}</filter><rect width='100%' height='100%' filter='url(#c)'/>`,
+	400,
+);
+
+/** Respingos da segunda cor, espalhados pela área dos sulcos. */
+function splatter(color: string, seed: number) {
+	let h = hash(String(seed)) || 1;
+	const next = () => {
+		h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+		h ^= h >>> 13;
+		return (h >>> 0) / 4294967296;
+	};
+	return Array.from({ length: 34 }, () => {
+		const a = next() * Math.PI * 2;
+		const r = 17 + next() * 30; // fora do selo, dentro da borda (em %)
+		const x = 50 + Math.cos(a) * r;
+		const y = 50 + Math.sin(a) * r;
+		const size = 0.5 + next() ** 2 * 3.2;
+		return `radial-gradient(ellipse ${size}% ${size}% at ${x.toFixed(1)}% ${y.toFixed(1)}%, ${color} 0 70%, transparent 100%)`;
+	}).join(",");
+}
+
+/** O corpo do vinil, por estilo. */
+export function vinylBody(v: VinylStyle | undefined, seed: number) {
+	if (!v || v.kind === "black") return BLACK;
+	const { color: a, color2: b } = v;
+	switch (v.kind) {
+		case "solid":
+			return `${rim(a)}, ${a}`;
+		case "gradient":
+			return `${rim(a)}, linear-gradient(135deg, ${a}, ${b})`;
+		case "split":
+			return `${rim(a)}, linear-gradient(90deg, ${a} 50%, ${b} 50%)`;
+		case "splatter":
+			return `${rim(a)}, ${splatter(b, seed)}, ${a}`;
+		case "swirl":
+			return `${rim(a)}, conic-gradient(from 20deg, ${a}, ${b} 22%, ${a} 41%, ${b} 63%, ${a} 80%, ${b} 92%, ${a})`;
+	}
+}
+
+// 33⅓ RPM = 1,8 s por volta · 45 RPM = 1,333 s por volta
+const revolution = (rpm: 33 | 45) => (rpm === 45 ? 60 / 45 : 60 / (100 / 3));
+
+const fill = "absolute inset-0 rounded-full";
+
+/**
+ * Camada que gira: corpo + textura + sulcos + selo. O brilho fica numa
+ * camada fixa por cima.
+ *
+ * No vinil colorido os sulcos não são pretos: são o próprio material, que
+ * aparece mais claro ou mais escuro conforme a luz. Por isso eles são
+ * desenhados em cinza com `soft-light` — clareiam e escurecem a cor que
+ * estiver embaixo (inclusive nos respingos e no meio a meio). No vinil
+ * transparente, o sulco espalha a luz: anéis leitosos, mais visíveis
+ * quanto mais claro o disco.
+ */
+export function VinylDisc({
+	labelUrl,
+	labelZoom,
+	vinyl,
+	seed = 0,
+	spinning,
+	rpm,
+	mini = false,
+}: Props) {
+	const labelSize = `${LABEL_PCT}%`;
+	const black = !vinyl || vinyl.kind === "black";
+	const clear = Math.min(0.85, Math.max(0, vinyl?.clear ?? 0));
+	// vinil transparente faz menos sombra
+	const shadow = (a: number) => (a * (1 - clear * 0.6)).toFixed(2);
+	const grooves: CSSProperties = {
+		maskImage: GROOVE_MASK,
+		WebkitMaskImage: GROOVE_MASK,
+	};
+
+	return (
+		<div
+			className="relative h-full w-full rounded-full"
+			style={{
+				boxShadow: mini
+					? `0 3px 8px -2px rgba(0,0,0,${shadow(0.6)})`
+					: `0 14px 28px -6px rgba(0,0,0,${shadow(0.6)}), 0 3px 6px rgba(0,0,0,${shadow(0.55)})`,
+			}}
+		>
+			<div
+				className="vinyl-spin absolute inset-0 rounded-full"
+				data-spinning={spinning}
+				style={
+					{
+						"--rev": `${revolution(rpm)}s`,
+						isolation: "isolate", // os blends ficam só dentro do disco
+						boxShadow: "inset 0 0 0 1px rgba(255,255,255,.07)",
+					} as CSSProperties
+				}
+			>
+				{/* o material: corpo + textura + sulcos. No transparente o grupo todo
+				    fica translúcido (os blends agem sobre o corpo opaco, então o
+				    sulco continua da cor do disco — vidro tingido, não leite). */}
+				<div
+					className={fill}
+					style={{ opacity: 1 - clear, isolation: "isolate" }}
+				>
+					<div
+						className={fill}
+						style={{ background: vinylBody(vinyl, seed) }}
+					/>
+
+					{!black && (
+						<>
+							{/* textura do material: nuvens de pigmento + grão */}
+							<div
+								className={fill}
+								style={{
+									background: `${CLOUDS} center / cover`,
+									mixBlendMode: "soft-light",
+									opacity: 0.5,
+								}}
+							/>
+							<div
+								className={fill}
+								style={{
+									background: `${GRAIN} 0 0 / ${mini ? 80 : 160}px`,
+									mixBlendMode: "soft-light",
+									opacity: 0.45,
+								}}
+							/>
+						</>
+					)}
+
+					{/* sulcos: perfil suave e pouco contraste (linhas duras a ~2 px
+					    viram moiré). Na miniatura, só a textura. */}
+					{!mini &&
+						(black ? (
+							<div
+								className={fill}
+								style={{
+									...grooves,
+									background: [
+										`repeating-radial-gradient(${C}, rgba(255,255,255,.03) 0 .6px, transparent .6px 2.4px)`,
+										// faixas entre músicas (mais lisas, refletem menos)
+										`repeating-radial-gradient(${C}, transparent 0 16px, rgba(0,0,0,.28) 16px 17.5px)`,
+									].join(","),
+								}}
+							/>
+						) : (
+							<div
+								className={fill}
+								style={{
+									...grooves,
+									mixBlendMode: "soft-light",
+									background: [
+										`repeating-radial-gradient(${C}, rgba(0,0,0,.2) 0, rgba(255,255,255,.16) 1.5px, rgba(0,0,0,.2) 3px)`,
+										// faixas entre músicas: lisas, pegam mais luz
+										`repeating-radial-gradient(${C}, transparent 0 15.5px, rgba(255,255,255,.4) 16.5px, transparent 17.5px 18px)`,
+									].join(","),
+								}}
+							/>
+						))}
+				</div>
+
+				{/* transparente: o sulco espalha um pouco de luz (anéis tênues) */}
+				{clear > 0 && !mini && (
+					<div
+						className={fill}
+						style={{
+							...grooves,
+							opacity: clear,
+							background: [
+								`repeating-radial-gradient(${C}, transparent 0, rgba(255,255,255,.035) 1.5px, transparent 3px)`,
+								`repeating-radial-gradient(${C}, transparent 0 15.5px, rgba(255,255,255,.12) 16.5px, transparent 17.5px 18px)`,
+							].join(","),
+						}}
+					/>
+				)}
+
+				{/* transparente: a espessura aparece como uma borda clara */}
+				{clear > 0 && (
+					<div
+						className={fill}
+						style={{
+							opacity: clear,
+							background: `radial-gradient(${C}, transparent 0 ${LABEL_PCT + 1}%, rgba(255,255,255,.14) ${LABEL_PCT + 2}%, transparent ${LABEL_PCT + 5}% 84%, rgba(255,255,255,.08) 93%, rgba(255,255,255,.4) 98%, rgba(255,255,255,.12) 100%)`,
+						}}
+					/>
+				)}
+
+				{/* marca fina que gira: deixa a rotação visível sem poluir */}
+				{!mini && (
+					<div
+						className={fill}
+						style={{
+							background:
+								"conic-gradient(from 0deg, rgba(255,255,255,.07) 0deg, transparent 1.4deg 360deg)",
+						}}
+					/>
+				)}
+				<CenterLabel size={labelSize} url={labelUrl} zoom={labelZoom} />
+			</div>
+
+			{/* reflexo de estúdio, fixo (não gira com o disco): mais forte no
+			    vinil colorido / transparente, que é mais brilhante */}
+			<div
+				aria-hidden
+				className="pointer-events-none absolute inset-0 rounded-full"
+				style={{
+					background: [
+						`conic-gradient(from 35deg, transparent 0deg, rgba(255,255,255,${black ? 0.09 : 0.16 + clear * 0.1}) 38deg, transparent 80deg, transparent 180deg, rgba(255,255,255,${black ? 0.06 : 0.11 + clear * 0.08}) 218deg, transparent 262deg)`,
+						`radial-gradient(circle at 32% 26%, rgba(255,255,255,${black ? 0.07 : 0.12}), transparent 45%)`,
+					].join(","),
+				}}
+			/>
+		</div>
+	);
+}
+
+function CenterLabel({
+	size,
+	url,
+	zoom = 1,
+}: {
+	size: string;
+	url?: string;
+	zoom?: number;
+}) {
+	return (
+		<div
+			className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full"
+			style={{
+				width: size,
+				aspectRatio: "1",
+				background: url
+					? `url("${url.replaceAll('"', "%22")}") center / ${zoom > 1 ? `${zoom * 100}%` : "cover"}, #7a2d1d`
+					: "radial-gradient(circle, #8a3a24, #5b2014)",
+				boxShadow: "0 0 0 2px rgba(0,0,0,.55), inset 0 0 14px rgba(0,0,0,.45)",
+			}}
+		>
+			{/* anel interno do selo + furo do eixo */}
+			<div
+				className="absolute inset-[12%] rounded-full"
+				style={{ boxShadow: "inset 0 0 0 1px rgba(255,255,255,.18)" }}
+			/>
+			<div
+				className="absolute left-1/2 top-1/2 h-[9%] w-[9%] -translate-x-1/2 -translate-y-1/2 rounded-full"
+				style={{
+					background: "#1b1b1b",
+					boxShadow: "inset 0 1px 2px #000, 0 0 0 1.5px rgba(255,255,255,.35)",
+				}}
+			/>
+		</div>
+	);
+}

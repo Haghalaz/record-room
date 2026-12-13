@@ -1,0 +1,273 @@
+@import "tailwindcss";
+
+/* ───────── Design tokens ───────── */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #101010;
+  --surface: #191919;
+  --surface-elevated: #262626;
+  --surface-hover: #303030;
+  --border: #303030;
+  --text-primary: #e9e5dc;
+  --text-secondary: #99958c;
+  --text-muted: #66645f;
+  --accent-primary: #b66d4d;
+  --accent-secondary: #71836a;
+  --accent-tertiary: #c19a56;
+
+  /* Elevação */
+  --shadow-1: 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 2px rgb(0 0 0 / 0.5);
+  --shadow-2: 0 8px 18px -6px rgb(0 0 0 / 0.7), 0 2px 4px rgb(0 0 0 / 0.5);
+  --shadow-3: 0 22px 36px -10px rgb(0 0 0 / 0.85), 0 6px 10px rgb(0 0 0 / 0.55);
+  --shadow-4: 0 30px 70px -10px rgb(0 0 0 / 0.9), 0 10px 20px rgb(0 0 0 / 0.5);
+
+  /* Ambiente */
+  --shelf-top: #2a2420;
+  --shelf-front: #1b1714;
+  --shelf-glow: rgb(193 154 86 / 0.07);
+  --scrim: rgb(0 0 0 / 0.55);
+
+  /* Categorias dos gráficos (ordem validada para daltonismo, contra --surface) */
+  --cat-1: #338ced;
+  --cat-2: #e76624;
+  --cat-3: #00a888;
+  --cat-4: #d28e05;
+  --cat-5: #e24d8b;
+  --cat-other: #4a4844;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f2f0ea;
+  --surface: #ffffff;
+  --surface-elevated: #e7e3d9;
+  --surface-hover: #ddd8cc;
+  --border: #dcd8cf;
+  --text-primary: #20201e;
+  --text-secondary: #68665f;
+  --text-muted: #929087;
+  --accent-primary: #a45f43;
+  --accent-secondary: #64785d;
+  --accent-tertiary: #aa8548;
+
+  --shadow-1: 0 1px 1px rgb(60 50 30 / 0.08);
+  --shadow-2: 0 8px 16px -6px rgb(60 50 30 / 0.25), 0 2px 3px rgb(60 50 30 / 0.12);
+  --shadow-3: 0 20px 30px -10px rgb(60 50 30 / 0.35), 0 4px 8px rgb(60 50 30 / 0.15);
+  --shadow-4: 0 30px 60px -12px rgb(60 50 30 / 0.4), 0 8px 16px rgb(60 50 30 / 0.15);
+
+  --shelf-top: #cfc6b4;
+  --shelf-front: #b9ae98;
+  --shelf-glow: rgb(255 255 255 / 0.5);
+  --scrim: rgb(30 25 15 / 0.35);
+
+  --cat-1: #257de0;
+  --cat-2: #f47230;
+  --cat-3: #00b894;
+  --cat-4: #f2a600;
+  --cat-5: #ee7fac;
+  --cat-other: #c9c4b8;
+}
+
+/* Tokens → utilitários Tailwind (bg-bg, text-fg, border-line, …) */
+@theme inline {
+  --color-bg: var(--background);
+  --color-surface: var(--surface);
+  --color-elevated: var(--surface-elevated);
+  --color-hover: var(--surface-hover);
+  --color-line: var(--border);
+  --color-fg: var(--text-primary);
+  --color-fg-2: var(--text-secondary);
+  --color-fg-3: var(--text-muted);
+  --color-accent: var(--accent-primary);
+  --color-sage: var(--accent-secondary);
+  --color-gold: var(--accent-tertiary);
+
+  /* Space Mono em tudo: só existe em 400 e 700, então a hierarquia vem do peso.
+     700 = títulos / destaques · 400 = parágrafos e metadados */
+  --font-mono: "Space Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-sans: var(--font-mono);
+  --font-serif: var(--font-mono);
+
+  --shadow-e1: var(--shadow-1);
+  --shadow-e2: var(--shadow-2);
+  --shadow-e3: var(--shadow-3);
+  --shadow-e4: var(--shadow-4);
+
+  /* Tipografia: display / heading / body / metadata / caption */
+  --text-display: 2.5rem;
+  --text-heading: 1.25rem;
+  --text-meta: 0.8125rem;
+  --text-caption: 0.6875rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-tertiary);
+  outline-offset: 2px;
+}
+
+/* Escala tipográfica */
+.t-display {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 3vw, var(--text-display));
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.t-heading {
+  font-family: var(--font-serif);
+  font-size: var(--text-heading);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.t-meta {
+  font-size: var(--text-meta);
+  color: var(--text-secondary);
+}
+.t-caption {
+  font-size: var(--text-caption);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Toca-discos: rotação controlada só por CSS (play-state), sem re-render. */
+@keyframes vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin {
+  animation: vinyl-spin var(--rev, 1.8s) linear infinite;
+  animation-play-state: paused;
+  will-change: transform;
+}
+
+.vinyl-spin[data-spinning="true"] {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl-spin {
+    animation-duration: 12s;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbar discreta */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-hover) transparent;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.fade-up {
+  animation: fade-up 0.35s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-up {
+    animation: none;
+  }
+}
+
+/* Painel flutuante (personalizar disco): entra deslizando de leve */
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+}
+
+@media (min-width: 768px) {
+  @keyframes sheet-in {
+    from {
+      opacity: 0;
+      transform: translate3d(18px, 0, 0) scale(0.985);
+    }
+  }
+}
+
+.sheet-in {
+  animation: sheet-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-in {
+    animation: none;
+  }
+}
+
+/* Slider: trilho fino (preenchimento em --track) e botão redondo */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track, var(--border));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track, var(--border));
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  transition: transform 0.15s ease;
+}
+.range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 3px solid var(--surface);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.range:active::-webkit-slider-thumb {
+  transform: scale(1.15);
+}

@@ -1,7 +1,15 @@
 // Validação da personalização de um disco antes de gravar: só os campos
 // conhecidos, com tipos e limites. O que não passa é descartado.
 
-const KINDS = ["black", "solid", "gradient", "split", "splatter", "swirl"];
+const KINDS = [
+	"black",
+	"solid",
+	"gradient",
+	"split",
+	"splatter",
+	"swirl",
+	"camo",
+];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /** Foto: uma URL https do Discogs, ou "printed" (verso impresso). */

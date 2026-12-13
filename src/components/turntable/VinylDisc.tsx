@@ -72,6 +72,47 @@ function splatter(color: string, seed: number) {
 	}).join(",");
 }
 
+/** #rrggbb escurecido (t de 0 a 1, rumo ao preto). */
+const darker = (hex: string, t: number) =>
+	`#${[1, 3, 5]
+		.map((k) =>
+			Math.round(Number.parseInt(hex.slice(k, k + 2), 16) * (1 - t))
+				.toString(16)
+				.padStart(2, "0"),
+		)
+		.join("")}`;
+
+/*
+ * Camuflado: manchas orgânicas da segunda cor sobre a primeira, como as
+ * prensagens "camo"/"blob". Um ruído (feTurbulence) cortado num limiar vira
+ * as manchas; um limiar mais alto, no mesmo ruído, faz o miolo delas num tom
+ * mais fundo. A semente vem do disco: cada um tem o seu desenho.
+ */
+const camoCache = new Map<string, string>();
+function camo(a: string, b: string, seed: number) {
+	const key = `${a}|${b}|${seed}`;
+	const hit = camoCache.get(key);
+	if (hit) return hit;
+	const n = (hash(String(seed)) % 997) + 1;
+	const patch = (id: string, fill: string, table: string) =>
+		`<filter id='${id}' x='0' y='0' width='100%' height='100%'>` +
+		`<feTurbulence type='fractalNoise' baseFrequency='.021' numOctaves='3' seed='${n}' result='t'/>` +
+		// alfa = canal vermelho do ruído; depois, só acima do limiar (0/1)
+		`<feColorMatrix in='t' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0' result='m'/>` +
+		`<feComponentTransfer in='m' result='k'><feFuncA type='discrete' tableValues='${table}'/></feComponentTransfer>` +
+		`<feGaussianBlur in='k' stdDeviation='.7' result='s'/>` +
+		`<feComposite in='SourceGraphic' in2='s' operator='in'/></filter>` +
+		`<rect width='200' height='200' fill='${fill}' filter='url(#${id})'/>`;
+	const url = svg(
+		`<rect width='200' height='200' fill='${a}'/>` +
+			patch("p", b, "0 1") +
+			patch("q", darker(b, 0.32), "0 0 0 1"),
+		200,
+	);
+	camoCache.set(key, url);
+	return url;
+}
+
 /** O corpo do vinil, por estilo. */
 export function vinylBody(v: VinylStyle | undefined, seed: number) {
 	if (!v || v.kind === "black") return BLACK;
@@ -85,6 +126,8 @@ export function vinylBody(v: VinylStyle | undefined, seed: number) {
 			return `${rim(a)}, linear-gradient(90deg, ${a} 50%, ${b} 50%)`;
 		case "splatter":
 			return `${rim(a)}, ${splatter(b, seed)}, ${a}`;
+		case "camo":
+			return `${rim(a)}, ${camo(a, b, seed)} center / cover, ${a}`;
 		case "swirl":
 			return `${rim(a)}, conic-gradient(from 20deg, ${a}, ${b} 22%, ${a} 41%, ${b} 63%, ${a} 80%, ${b} 92%, ${a})`;
 	}

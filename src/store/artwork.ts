@@ -20,7 +20,8 @@ export type VinylKind =
 	| "gradient"
 	| "split"
 	| "splatter"
-	| "swirl";
+	| "swirl"
+	| "camo";
 
 export interface VinylStyle {
 	kind: VinylKind;
@@ -151,6 +152,20 @@ export function setVinyl(id: number, vinyl?: VinylStyle) {
 
 export function resetArtwork(id: number) {
 	save(id, {});
+}
+
+/** Personalização atual de um disco (fora do React: contas e filtros). */
+export const getArtwork = (id: number): Artwork => all[id] ?? EMPTY;
+
+/** Todas as personalizações; re-renderiza quando qualquer uma muda. */
+export function useAllArtwork(): Readonly<Record<string, Artwork>> {
+	return useSyncExternalStore(
+		(l) => {
+			listeners.add(l);
+			return () => listeners.delete(l);
+		},
+		() => all,
+	);
 }
 
 export function useArtwork(id: number): Artwork {

@@ -37,20 +37,26 @@ pnpm dev           # o app, em http://localhost:3000
 
 1. Crie um projeto em [supabase.com](https://supabase.com) e anote o
    *project ref* (o `xxxx` de `https://xxxx.supabase.co`).
-2. Ligue este repositório ao projeto:
+2. Ligue este repositório ao projeto (pede a senha do banco, a que você
+   definiu ao criar o projeto — dá para trocar em Project Settings → Database):
    ```bash
    pnpm exec supabase login
-   pnpm exec supabase link --project-ref xxxx
+   pnpm exec supabase link xxxx
    ```
+   A CLI v3 roda **no local por padrão**: tudo que mexe no projeto hospedado
+   leva `--remote` e pede confirmação (responda `y`).
 3. Segredos da função em produção — copie `supabase/functions/.env` para
    `supabase/functions/.env.production`, **apague a linha `API_PUBLIC_URL`**
    e troque `ALLOWED_ORIGINS` pelo endereço do site publicado. Depois:
    ```bash
    pnpm exec supabase secrets set --env-file supabase/functions/.env.production
    ```
-4. Banco e função:
+4. Banco (cria as tabelas) e função:
    ```bash
-   pnpm sb:deploy
+   pnpm sb:migrate                                   # = supabase db push --remote
+   pnpm exec supabase migration list --remote        # confere: Local e Remote iguais
+   pnpm exec supabase db advisors --remote --type security
+   pnpm sb:deploy-fn                                 # publica a função (sem Docker)
    ```
 5. Front: publique a pasta `dist` (`pnpm build`) em qualquer host estático
    (Vercel, Netlify, Cloudflare Pages…), com
@@ -62,4 +68,4 @@ pnpm dev           # o app, em http://localhost:3000
 ## Scripts
 
 `pnpm dev` · `pnpm build` · `pnpm check` (Biome) · `pnpm sb:start` /
-`sb:stop` / `sb:fn` / `sb:deploy`
+`sb:stop` / `sb:fn` / `sb:migrate` / `sb:deploy-fn`

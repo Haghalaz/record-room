@@ -16,7 +16,8 @@
     "sb:start": "supabase start -x studio,imgproxy,mailpit,realtime,storage-api,logflare,vector,supavisor",
     "sb:stop": "supabase stop",
     "sb:fn": "supabase functions serve api --env-file supabase/functions/.env",
-    "sb:deploy": "supabase db push && supabase functions deploy api --no-verify-jwt"
+    "sb:migrate": "supabase db push --remote",
+    "sb:deploy-fn": "supabase functions deploy api --use-api"
   },
   "dependencies": {
     "@fontsource/space-mono": "^5.3.1",

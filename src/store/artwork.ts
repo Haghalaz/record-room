@@ -21,7 +21,8 @@ export type VinylKind =
 	| "split"
 	| "splatter"
 	| "swirl"
-	| "camo";
+	| "camo"
+	| "splash";
 
 export interface VinylStyle {
 	kind: VinylKind;

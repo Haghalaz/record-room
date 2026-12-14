@@ -113,6 +113,95 @@ function camo(a: string, b: string, seed: number) {
 	return url;
 }
 
+/** Mistura de dois #rrggbb (t = 0 → a, t = 1 → b). */
+const mix = (a: string, b: string, t: number) =>
+	`#${[1, 3, 5]
+		.map((k) => {
+			const x = Number.parseInt(a.slice(k, k + 2), 16);
+			const y = Number.parseInt(b.slice(k, k + 2), 16);
+			return Math.round(x + (y - x) * t)
+				.toString(16)
+				.padStart(2, "0");
+		})
+		.join("")}`;
+
+/*
+ * Splash: a segunda cor explode do centro para fora, sobre a primeira, como
+ * as prensagens "splash"/"starburst". Uma estrela de raios irregulares (cada
+ * um com comprimento e largura próprios, pontas arredondadas), uma borda
+ * difusa na cor do meio-termo e gotas soltas além das pontas, esticadas na
+ * direção do raio. A semente vem do disco: cada um tem a sua explosão.
+ */
+const splashCache = new Map<string, string>();
+function splash(a: string, b: string, seed: number) {
+	const key = `${a}|${b}|${seed}`;
+	const hit = splashCache.get(key);
+	if (hit) return hit;
+	let h = hash(`splash${seed}`) || 1;
+	const rnd = () => {
+		h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+		h ^= h >>> 13;
+		return (h >>> 0) / 4294967296;
+	};
+	const at = (t: number, r: number): [number, number] => [
+		100 + Math.cos(t) * r,
+		100 + Math.sin(t) * r,
+	];
+
+	// o contorno: vale → ombro → ponta (estreita) → ombro → próximo vale
+	const N = 34;
+	const step = (Math.PI * 2) / N;
+	const pts: Array<[number, number]> = [];
+	const tips: Array<{ t: number; r: number }> = [];
+	for (let i = 0; i < N; i++) {
+		const t = (i + (rnd() - 0.5) * 0.5) * step;
+		const r = 52 + rnd() ** 1.6 * 38; // 52–90 (borda do disco = 100)
+		const valley = 40 + rnd() * 8;
+		const w = step * (0.1 + rnd() * 0.12);
+		pts.push(at(t - step / 2, valley));
+		pts.push(at(t - w, valley + (r - valley) * 0.6));
+		pts.push(at(t - 0.012, r));
+		pts.push(at(t + 0.012, r));
+		pts.push(at(t + w, valley + (r - valley) * 0.6));
+		tips.push({ t, r });
+	}
+	// curva suave pelos pontos médios (Q com o ponto como controle)
+	const f = (p: [number, number]) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+	const mid = (p: [number, number], q: [number, number]): [number, number] => [
+		(p[0] + q[0]) / 2,
+		(p[1] + q[1]) / 2,
+	];
+	let d = `M${f(mid(pts[pts.length - 1], pts[0]))}`;
+	for (let i = 0; i < pts.length; i++)
+		d += `Q${f(pts[i])} ${f(mid(pts[i], pts[(i + 1) % pts.length]))}`;
+	d += "Z";
+
+	// gotas: além de algumas pontas, alongadas no sentido do raio
+	const drops = tips
+		.filter(() => rnd() < 0.55)
+		.map(({ t, r }) => {
+			const [x, y] = at(t + (rnd() - 0.5) * 0.06, r + 4 + rnd() * 9);
+			const s = 0.9 + rnd() * 1.8;
+			const deg = ((t * 180) / Math.PI).toFixed(1);
+			return `<ellipse cx='${x.toFixed(1)}' cy='${y.toFixed(1)}' rx='${(s * 1.7).toFixed(1)}' ry='${s.toFixed(1)}' transform='rotate(${deg} ${x.toFixed(1)} ${y.toFixed(1)})'/>`;
+		})
+		.join("");
+
+	const url = svg(
+		`<filter id='s'><feGaussianBlur stdDeviation='2.2'/></filter>` +
+			`<filter id='e'><feGaussianBlur stdDeviation='.5'/></filter>` +
+			`<rect width='200' height='200' fill='${a}'/>` +
+			// borda difusa: onde as duas cores se encontram
+			`<path d='${d}' fill='none' stroke='${mix(a, b, 0.5)}' stroke-width='4' filter='url(#s)'/>` +
+			`<g fill='${b}' filter='url(#e)'><path d='${d}'/>${drops}</g>` +
+			// o miolo da explosão, um pouco mais denso
+			`<circle cx='100' cy='100' r='44' fill='${darker(b, 0.12)}' opacity='.5' filter='url(#s)'/>`,
+		200,
+	);
+	splashCache.set(key, url);
+	return url;
+}
+
 /** O corpo do vinil, por estilo. */
 export function vinylBody(v: VinylStyle | undefined, seed: number) {
 	if (!v || v.kind === "black") return BLACK;
@@ -128,6 +217,8 @@ export function vinylBody(v: VinylStyle | undefined, seed: number) {
 			return `${rim(a)}, ${splatter(b, seed)}, ${a}`;
 		case "camo":
 			return `${rim(a)}, ${camo(a, b, seed)} center / cover, ${a}`;
+		case "splash":
+			return `${rim(a)}, ${splash(a, b, seed)} center / cover, ${a}`;
 		case "swirl":
 			return `${rim(a)}, conic-gradient(from 20deg, ${a}, ${b} 22%, ${a} 41%, ${b} 63%, ${a} 80%, ${b} 92%, ${a})`;
 	}

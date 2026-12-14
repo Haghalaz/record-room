@@ -9,6 +9,7 @@ const KINDS = [
 	"splatter",
 	"swirl",
 	"camo",
+	"splash",
 ];
 const HEX = /^#[0-9a-f]{6}$/i;
 

@@ -504,6 +504,7 @@ const VINYL_KINDS: Array<{ kind: VinylKind; name: string; two: boolean }> = [
 	{ kind: "splatter", name: "Respingos", two: true },
 	{ kind: "swirl", name: "Redemoinho", two: true },
 	{ kind: "camo", name: "Camuflado", two: true },
+	{ kind: "splash", name: "Splash", two: true },
 ];
 
 /** Prontos: um clique e o vinil fica assim (dá para ajustar depois). */
@@ -540,6 +541,10 @@ const VINYL_PRESETS: Array<{ name: string; style: VinylStyle }> = [
 	{
 		name: "Camuflado",
 		style: { kind: "camo", color: "#6fbf73", color2: "#4b2160", clear: 0 },
+	},
+	{
+		name: "Explosão",
+		style: { kind: "splash", color: "#f2c230", color2: "#d62828", clear: 0 },
 	},
 	{
 		name: "Oceano",

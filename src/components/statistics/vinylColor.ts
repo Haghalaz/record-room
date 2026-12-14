@@ -63,6 +63,8 @@ const PICTURE = /\bpicture\s+disc\b/i;
 const SPLATTER = /\b(splatter|spatter|respingo\w*)\b/i;
 const MARBLE = /\b(marble|marbled|swirl|mármore|galaxy|cloudy)\b/i;
 const CAMO = /\b(camo|camouflage|camuflad\w*|blob|blobs|aerial)\b/i;
+const SPLASH =
+	/\b(splash|starburst|sunburst|burst|explosion|colou?r[\s-]in[\s-]colou?r)\b/i;
 const SPLIT = /\b(split|half[\s-]?and[\s-]?half|side\s*a\s*\/\s*side\s*b)\b/i;
 
 /** Famílias especiais (sem uma cor do mapa). */
@@ -102,13 +104,15 @@ function fromDiscogs(i: CollectionItem): VinylColor | null {
 	const picture = PICTURE.test(text);
 	const kind: VinylKind = SPLATTER.test(text)
 		? "splatter"
-		: CAMO.test(text)
-			? "camo"
-			: MARBLE.test(text)
-				? "swirl"
-				: SPLIT.test(text)
-					? "split"
-					: "solid";
+		: SPLASH.test(text)
+			? "splash"
+			: CAMO.test(text)
+				? "camo"
+				: MARBLE.test(text)
+					? "swirl"
+					: SPLIT.test(text)
+						? "split"
+						: "solid";
 
 	const tinted = colors.filter((c) => c.name !== "Preto");
 	// preto comum (ou nada dito): não é colorido

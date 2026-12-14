@@ -62,7 +62,7 @@ function ticks(max: number) {
 	return out;
 }
 
-function Tip({
+export function Tip({
 	x,
 	width,
 	children,
@@ -84,7 +84,7 @@ function Tip({
 	);
 }
 
-const Thumbs = ({
+export const Thumbs = ({
 	items,
 	max = 5,
 }: {

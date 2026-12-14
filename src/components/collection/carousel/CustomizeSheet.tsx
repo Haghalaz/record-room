@@ -6,6 +6,7 @@ import {
 	type ArtSlot,
 	type Artwork,
 	BLACK_VINYL,
+	hasAppearance,
 	resetArtwork,
 	setArtwork,
 	setLabelZoom,
@@ -72,7 +73,7 @@ export function AppearanceSummary({
 	onSlot: (slot: EditSlot) => void;
 }) {
 	const art = useArtwork(b.id);
-	const changed = Object.values(art).some((v) => v !== undefined);
+	const changed = hasAppearance(art);
 	const cover = b.cover_image || b.thumb;
 	const back =
 		art.back === PRINTED

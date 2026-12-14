@@ -38,7 +38,11 @@ export function VinylCarousel({ items: source, infinite = true }: Props) {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: só reage a uma lista nova vinda de fora
 	useEffect(() => {
 		if (source === items) return;
-		if (reduced || source.length !== items.length) {
+		// mesma ordem (ex.: só um ano mudou): troca sem animar
+		const same = source.every(
+			(i, k) => i.instance_id === items[k]?.instance_id,
+		);
+		if (reduced || same || source.length !== items.length) {
 			setItems(source);
 			return;
 		}

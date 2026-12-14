@@ -32,6 +32,7 @@ import { useArtwork } from "#/store/artwork";
 import { artistOf } from "#/store/collectionView";
 import { VinylDisc } from "../../turntable/VinylDisc";
 import { formatText, ReleaseFacts } from "../ReleaseFacts";
+import { CopyFields } from "./CopyFields";
 import {
 	AppearanceSummary,
 	CustomizeSheet,
@@ -700,6 +701,11 @@ function Details({
 			<section>
 				<h3 className="t-caption mb-2">Aparência</h3>
 				<AppearanceSummary b={b} release={release} onSlot={onSlot} />
+			</section>
+
+			<section>
+				<h3 className="t-caption mb-3">Sua cópia</h3>
+				<CopyFields b={b} />
 			</section>
 
 			<section>

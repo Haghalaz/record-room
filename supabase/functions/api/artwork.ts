@@ -27,6 +27,8 @@ export interface Artwork {
 	label?: string;
 	labelZoom?: number;
 	vinyl?: { kind: string; color: string; color2: string; clear: number };
+	price?: number;
+	year?: number;
 }
 
 export function clean(input: unknown): Artwork {
@@ -56,6 +58,20 @@ export function clean(input: unknown): Artwork {
 			color2: String(v.color2),
 			clear: Math.min(0.85, Math.max(0, v.clear)),
 		};
+	if (
+		typeof a.price === "number" &&
+		Number.isFinite(a.price) &&
+		a.price > 0 &&
+		a.price <= 1_000_000
+	)
+		out.price = Math.round(a.price * 100) / 100;
+	if (
+		typeof a.year === "number" &&
+		Number.isInteger(a.year) &&
+		a.year >= 1877 &&
+		a.year <= new Date().getFullYear() + 1
+	)
+		out.year = a.year;
 	return out;
 }
 

@@ -24,6 +24,7 @@ import {
 	TableToggle,
 	YearHistogram,
 } from "./charts";
+import { money, SpendingSection, spendingOf } from "./Spending";
 import {
 	dateLabel,
 	FILTER_NAMES,
@@ -70,6 +71,13 @@ export function StatisticsPage() {
 		[items, filters, artwork],
 	);
 	const filtered = filters.length > 0;
+
+	// preço pago: vem da personalização (Sua cópia, no modal)
+	// biome-ignore lint/correctness/useExhaustiveDependencies: spendingOf lê a personalização
+	const spending = useMemo(
+		() => ({ whole: spendingOf(items), slice: spendingOf(slice) }),
+		[items, slice, artwork],
+	);
 
 	const data = useMemo(() => {
 		const start = firstAdded(items);
@@ -446,6 +454,31 @@ export function StatisticsPage() {
 						items={slice}
 						picked={picked("color")}
 						onPick={(value) => toggle({ kind: "color", value })}
+					/>
+				</Card>
+
+				{/* ── quanto custou ── */}
+				<Card
+					className="lg:col-span-12"
+					title="Quanto você investiu"
+					subtitle="Pelo preço pago que você anota em cada disco"
+					table={
+						spending.slice.priced.length ? (
+							<DataTable
+								head={["Ano de compra", "Discos", "Gasto"]}
+								rows={spending.slice.years
+									.filter((y) => y.items.length)
+									.reverse()
+									.map((y) => [y.year, y.items.length, money.format(y.total)])}
+							/>
+						) : undefined
+					}
+				>
+					<SpendingSection
+						data={spending.slice}
+						whole={spending.whole}
+						records={sum.records}
+						filtered={filtered}
 					/>
 				</Card>
 

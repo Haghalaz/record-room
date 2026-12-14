@@ -48,7 +48,28 @@ export interface Artwork {
 	labelZoom?: number;
 	/** Cor do vinil (sem escolha: preto). */
 	vinyl?: VinylStyle;
+	/** Quanto você pagou (em reais). */
+	price?: number;
+	/** Ano de lançamento, para quando o Discogs não tem. */
+	year?: number;
 }
+
+/** Os campos de aparência (o resto são dados da sua cópia). */
+export const APPEARANCE = [
+	"front",
+	"back",
+	"label",
+	"labelZoom",
+	"vinyl",
+] as const;
+
+/** Algum campo de aparência mudado? */
+export const hasAppearance = (a: Artwork) =>
+	APPEARANCE.some((k) => a[k] !== undefined);
+
+/** Ano aceito: de 1877 (o fonógrafo) até o ano que vem. */
+export const validYear = (y: number) =>
+	Number.isInteger(y) && y >= 1877 && y <= new Date().getFullYear() + 1;
 
 const KEY = "recordroom.artwork.v1";
 const EMPTY: Artwork = {};
@@ -151,12 +172,40 @@ export function setVinyl(id: number, vinyl?: VinylStyle) {
 	save(id, { ...all[id], vinyl: plain });
 }
 
+/** Volta a aparência ao padrão (preço e ano ficam). */
 export function resetArtwork(id: number) {
-	save(id, {});
+	const { price, year } = all[id] ?? EMPTY;
+	save(id, { price, year });
+}
+
+/** Preço pago (undefined apaga). */
+export function setPrice(id: number, price?: number) {
+	const ok = price !== undefined && price > 0 && price <= 1_000_000;
+	save(id, {
+		...all[id],
+		price: ok ? Math.round(price * 100) / 100 : undefined,
+	});
+}
+
+/** Ano de lançamento próprio (undefined apaga). */
+export function setYear(id: number, year?: number) {
+	save(id, {
+		...all[id],
+		year: year !== undefined && validYear(year) ? year : undefined,
+	});
 }
 
 /** Personalização atual de um disco (fora do React: contas e filtros). */
 export const getArtwork = (id: number): Artwork => all[id] ?? EMPTY;
+
+/** Para outros stores acompanharem as mudanças (ex.: o ano na coleção). */
+export function subscribeArtwork(l: () => void) {
+	listeners.add(l);
+	return () => {
+		listeners.delete(l);
+	};
+}
+export const getAllArtwork = () => all;
 
 /** Todas as personalizações; re-renderiza quando qualquer uma muda. */
 export function useAllArtwork(): Readonly<Record<string, Artwork>> {
